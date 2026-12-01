@@ -67,6 +67,23 @@ in
 
   environment.etc."comin.yaml".source = cominConfigLib.cominConfigYaml;
 
+  # comin's Darwin deploy runs `$out/activate-user` and then `$out/activate`,
+  # but nix-darwin 26.11 folds user activation into the single `activate`
+  # script and no longer emits `activate-user`. Every deploy therefore failed
+  # with
+  #   user activation command .../activate-user fails with ...: no such file
+  # even though the build succeeded. Drop in a no-op shim so comin's deploy
+  # gets past it; `activate` is what actually performs the user+system
+  # activation (it runs the same `userDefaults` / `users` / `userLaunchd`
+  # scripts).
+  system.systemBuilderCommands = ''
+    {
+      echo '#!/bin/sh'
+      echo 'exit 0'
+    } > $out/activate-user
+    chmod 0555 $out/activate-user
+  '';
+
   launchd.daemons.comin = {
     # Both the binary and the config are addressed through stable paths; any
     # store path here would come back the moment nixpkgs bumps comin, nix, git
