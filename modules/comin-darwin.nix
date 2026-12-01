@@ -84,6 +84,17 @@ in
     chmod 0555 $out/activate-user
   '';
 
+  # nix-darwin's boot-time `activate-system` daemon runs whatever
+  # `config.system.profile` points at, and that defaults to
+  # /nix/var/nix/profiles/system. comin instead advances its own profile
+  # (/nix/var/nix/profiles/system-profiles/comin), so without this a reboot
+  # would fall back to the last `darwin-rebuild` generation while comin still
+  # believed the new one was live (comin PR #232 covers the same gap in comin
+  # itself). Point the system profile at comin's so boot matches what comin
+  # deployed. Note `darwin-rebuild` still hardcodes the default profile, so on
+  # this host comin is the source of truth.
+  system.profile = "/nix/var/nix/profiles/system-profiles/comin";
+
   launchd.daemons.comin = {
     # Both the binary and the config are addressed through stable paths; any
     # store path here would come back the moment nixpkgs bumps comin, nix, git
