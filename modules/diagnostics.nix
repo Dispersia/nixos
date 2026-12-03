@@ -37,9 +37,15 @@
   services.sysstat.enable = true;
 
   # Proactively watch disk health (reallocated sectors, pending, temperature).
+  # No scheduled self-tests: the Windows SSD (ADATA GAMMIX S70 Blade, serial
+  # 2N172L1AQBLJ) hangs its controller when smartd starts one. It then drops
+  # off the PCIe bus for the rest of the session, so the next attempt to boot
+  # Windows fails with 0xc000000e until the drive is reinitialised. Both
+  # 2026-10-26 02:02 and 2026-11-25 10:01 happened within ~2 minutes of a
+  # short self-test starting. Never run `smartctl -t`/`nvme self-test` on it.
   services.smartd = {
     enable = true;
-    defaults.monitored = "-a -o on -S on -s (S/../.././02|L/../../7/03) -n standby,q -W 4,45,55";
+    defaults.monitored = "-a -o on -S on -n standby,q -W 4,45,55";
   };
 
   environment.systemPackages = with pkgs; [
