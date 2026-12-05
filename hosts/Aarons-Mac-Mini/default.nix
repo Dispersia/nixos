@@ -54,6 +54,7 @@ in
     ../../modules/comin-darwin.nix
     ../../modules/forge-neo-darwin.nix
     ../../modules/kimaki-darwin.nix
+    ../../modules/paseo-darwin.nix
     ../../modules/tailnet-gateway-darwin.nix
 
     # The sidecar modules now come from the YomiFin repository's own flakes
@@ -136,6 +137,21 @@ in
     enable = true;
     user = username;
     machineName = hostName;
+  };
+
+  # Paseo: a self-hosted daemon and web UI that orchestrates coding agents
+  # (OpenCode, Claude Code, Codex, ...). home-server proxies it as
+  # https://ai.home.arpa (see hosts/home-server/media.nix); the daemon password
+  # is generated on first start in ~/.config/paseo-password.
+  services.paseo = {
+    enable = true;
+    user = username;
+    # The proxy preserves the Host header, so the daemon has to accept it.
+    hostnames = [ "ai.home.arpa" ];
+    trustedProxies = [
+      "192.168.4.50"
+      "100.84.150.49"
+    ];
   };
 
   # Browser-trusted HTTPS gateway over the tailnet, the macOS equivalent of the

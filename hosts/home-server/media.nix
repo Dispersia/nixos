@@ -214,6 +214,12 @@ in
         host = "aarons-mac-mini.tail7c1ddb.ts.net";
         port = 5174;
       };
+      # Paseo (the self-hosted coding-agent daemon and web UI) runs on the Mac
+      # mini.
+      ai = {
+        host = "aarons-mac-mini.tail7c1ddb.ts.net";
+        port = 6767;
+      };
     };
   };
 
