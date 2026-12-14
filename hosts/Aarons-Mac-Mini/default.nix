@@ -163,6 +163,10 @@ in
     # tutor runs from ~/development/tutor as the dev.tutor.serve user agent (that
     # repo deploys itself); the gateway only exposes it at /tutor.
     routes.tutor.port = 4318;
+    # garment-lab runs from ~/development/garment_lab as the dev.garmentlab.serve
+    # user agent (that repo deploys itself); the gateway only exposes it at
+    # /garment-lab.
+    routes.garment-lab.port = 4319;
     # Forge is disabled above, so nothing listens on its port; the route is kept
     # here (commented) so it is one uncomment away from coming back.
     # routes.forge.port = config.services.forge-neo.port;
