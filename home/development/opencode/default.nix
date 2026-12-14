@@ -54,7 +54,7 @@ in
   # `mcp.<name>` key is V1 syntax and OpenCode 2 ignores it silently.
   home.file.".config/opencode/opencode.json".text = builtins.toJSON {
     "$schema" = "https://opencode.ai/config.json";
-    model = "openrouter/deepseek/deepseek-v4.1-flash";
+    model = "openrouter/deepseek/deepseek-v4.1-flash-1214";
 
     mcp.servers.open-design = {
       type = "local";
