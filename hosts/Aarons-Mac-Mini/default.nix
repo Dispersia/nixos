@@ -167,6 +167,9 @@ in
     # user agent (that repo deploys itself); the gateway only exposes it at
     # /garment-lab.
     routes.garment-lab.port = 4319;
+    # chroni runs from ~/development/chroni as the dev.chroni.serve user agent
+    # (that repo deploys itself); the gateway only exposes it at /chroni.
+    routes.chroni.port = 4320;
     # Forge is disabled above, so nothing listens on its port; the route is kept
     # here (commented) so it is one uncomment away from coming back.
     # routes.forge.port = config.services.forge-neo.port;
