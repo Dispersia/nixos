@@ -11,6 +11,7 @@
     ../../modules/comin.nix
     ../../modules/tailscale.nix
     ../../modules/okta-verify
+    ../../modules/paseo.nix
 
     ./hardware-configuration.nix
   ];
@@ -52,6 +53,14 @@
   hardware.bluetooth = {
     enable = true;
     powerOnBoot = true;
+  };
+
+  # Paseo: self-hosted daemon and web UI for coding agents on :6767. The firewall
+  # only trusts the tailscale interface, so it is tailnet-only. The daemon
+  # password is generated on first start in ~/.config/paseo-password.
+  services.paseo = {
+    enable = true;
+    user = "dispe";
   };
 
   system.stateVersion = "26.11";
