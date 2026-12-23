@@ -54,6 +54,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Spotlight/Launchpad skip the store symlinks Home Manager's linkApps puts
+    # in ~/Applications; mac-app-util adds small launcher apps they do index.
+    # Not following our nixpkgs: it builds a Lisp toolchain, keep its own pin.
+    mac-app-util.url = "github:hraban/mac-app-util";
+
     comin = {
       url = "github:nlewo/comin";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -239,6 +244,8 @@
                   };
 
                   home-manager.extraSpecialArgs = { inherit inputs hostName username; };
+
+                  home-manager.sharedModules = [ inputs.mac-app-util.homeManagerModules.default ];
                 }
                 (
                   { pkgs, ... }:
