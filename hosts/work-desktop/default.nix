@@ -50,6 +50,18 @@
     ACTION=="add", SUBSYSTEM=="usb", ATTR{bDeviceClass}=="09", ATTR{power/wakeup}="enabled"
   '';
 
+  # Always-on machine: KDE PowerDevil was suspending it after idle. Disabling
+  # the sleep targets makes logind refuse every suspend/hibernate request, so
+  # idle only locks the screen and the box (paseo, tailscale, ssh) stays up.
+  systemd.targets = {
+    sleep.enable = false;
+    suspend.enable = false;
+    hibernate.enable = false;
+    hybrid-sleep.enable = false;
+  };
+
+  environment.systemPackages = [ pkgs.google-chrome ];
+
   hardware.bluetooth = {
     enable = true;
     powerOnBoot = true;
