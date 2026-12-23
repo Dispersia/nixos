@@ -29,6 +29,9 @@ in
   services.comin = {
     enable = true;
 
+    # comin's module defaults to `pkgs.comin`, which nixpkgs does not ship.
+    package = inputs.comin.packages.${pkgs.stdenv.hostPlatform.system}.comin;
+
     hostname = hostName;
 
     # comin defaults the gRPC socket group to the Linux group `users`, which
