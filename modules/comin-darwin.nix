@@ -98,6 +98,23 @@ in
   # this host comin is the source of truth.
   system.profile = "/nix/var/nix/profiles/system-profiles/comin";
 
+  # Bootstrap for the profile above: it only exists once comin has deployed at
+  # least once. On a host brought up with a manual `darwin-rebuild` it is
+  # missing, so after the next reboot `activate-system` fails on
+  # `cat …/system-profiles/comin/systemConfig`, /run/current-system is never
+  # created, and comin (started from /run/current-system/sw/bin) can never run
+  # to create it — a deadlock (hit on ML-DWR5XQ9FLW, 2026-12-04 → 12-22).
+  # Seed the profile with the generation being activated if it is missing;
+  # once comin deploys it takes over the profile as usual.
+  system.activationScripts.postActivation.text = ''
+    cominProfile=${config.system.profile}
+    if [ ! -e "$cominProfile" ]; then
+      echo "seeding comin system profile with $systemConfig" >&2
+      mkdir -p "$(dirname "$cominProfile")"
+      ${config.nix.package}/bin/nix-env -p "$cominProfile" --set "$systemConfig"
+    fi
+  '';
+
   launchd.daemons.comin = {
     # Both the binary and the config are addressed through stable paths; any
     # store path here would come back the moment nixpkgs bumps comin, nix, git
