@@ -10,7 +10,7 @@
 
     ../development/android
     ../development/arduino
-    ../development/bambu-studio
+    #../development/bambu-studio
     ../development/blender
     ../development/claude
     ../development/git
