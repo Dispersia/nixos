@@ -173,6 +173,10 @@ in
     # DatumCAD runs from ~/development/DatumCAD as the dev.datumcad.serve user
     # agent (that repo deploys itself); the gateway only exposes it at /datum.
     routes.datum.port = 4321;
+    # poe2-planner runs from ~/development/poe2-planner as the
+    # dev.poe2planner.serve user agent (that repo deploys itself); the gateway
+    # only exposes it at /poe2-planner.
+    routes.poe2-planner.port = 4322;
     # Forge is disabled above, so nothing listens on its port; the route is kept
     # here (commented) so it is one uncomment away from coming back.
     # routes.forge.port = config.services.forge-neo.port;
