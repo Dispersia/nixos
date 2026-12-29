@@ -18,6 +18,7 @@
     ../development/kubectl
     ../development/neovim
     ../development/node
+    ../development/open-design
     ../development/opencode
     ../development/postgresql
     ../development/postman

@@ -6,6 +6,7 @@
     ../development/git
     ../development/neovim
     ../development/node
+    ../development/open-design
     ../development/opencode
 
     ../environment/alacritty
