@@ -52,8 +52,12 @@ let
   ];
 
   direnvBashEnv = pkgs.writeText "opencode-direnv-bash-env.sh" ''
-    if [ -f .envrc ]; then
+    if [ -f .envrc ] && [ -z "''${DIRENV_DIR:-}" ]; then
+      __opencode_bash_env="''${BASH_ENV:-}"
+      unset BASH_ENV
       eval "$(${pkgs.direnv}/bin/direnv export bash 2>/dev/null)"
+      if [ -n "''${__opencode_bash_env:-}" ]; then export BASH_ENV="$__opencode_bash_env"; fi
+      unset __opencode_bash_env
     fi
   '';
 in
