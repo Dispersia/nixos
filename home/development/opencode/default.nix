@@ -28,6 +28,37 @@ in
     programs.opencode2.settings = {
       "$schema" = "https://opencode.ai/config.json";
       model = "openrouter/deepseek/deepseek-v4.1-flash-1214";
+      shell = "bash";
+
+      # OpenCode's root `model` does not retain a `#variant`, so make max reasoning
+      # the model default for every session and agent. Explicit `/model-variant`
+      # picks still override this.
+      providers.openrouter.models."deepseek/deepseek-v4.1-flash-1214" = {
+        # Send OpenRouter's `max_tokens` (not `max_completion_tokens`) and keep the
+        # model's output budget aligned with the 65536-token request cap.
+        compatibility.maxTokensField = "max_tokens";
+        limit.output = 65536;
+
+        settings = {
+          reasoning.effort = "max";
+          provider = {
+            quantizations = [ "fp8" ];
+            order = [
+              "CoreWeave"
+              "Alibaba Cloud Int."
+              "DeepInfra"
+            ];
+            allow_fallbacks = true;
+            require_parameters = true;
+          };
+        };
+
+        body = {
+          temperature = 1.0;
+          top_p = 0.95;
+          max_tokens = 65536;
+        };
+      };
     };
 
     home.file.".config/opencode/opencode.json".source =

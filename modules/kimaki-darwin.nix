@@ -37,6 +37,12 @@ let
     ++ optional (cfg.machineName != "") cfg.machineName
     ++ optional (!cfg.coordinator) "--coordinator"
     ++ optional (!cfg.coordinator) "false";
+
+  direnvBashEnv = pkgs.writeText "opencode-direnv-bash-env.sh" ''
+    if [ -f .envrc ]; then
+      eval "$(${pkgs.direnv}/bin/direnv export bash 2>/dev/null)"
+    fi
+  '';
 in
 {
   options.services.kimaki = {
@@ -135,6 +141,7 @@ in
             ]
           }:/usr/bin:/bin:/usr/sbin:/sbin";
           OPENCODE_PATH = "${cfg.opencodePackage}/bin/opencode2";
+          BASH_ENV = "${direnvBashEnv}";
         };
       };
     };

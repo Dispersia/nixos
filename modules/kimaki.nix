@@ -50,6 +50,12 @@ let
     pkgs.curl
     pkgs.unzip
   ];
+
+  direnvBashEnv = pkgs.writeText "opencode-direnv-bash-env.sh" ''
+    if [ -f .envrc ]; then
+      eval "$(${pkgs.direnv}/bin/direnv export bash 2>/dev/null)"
+    fi
+  '';
 in
 {
   options.services.kimaki = {
@@ -146,6 +152,7 @@ in
           "HOME=${home}"
           "PATH=${servicePath}"
           "OPENCODE_PATH=${cfg.opencodePackage}/bin/opencode2"
+          "BASH_ENV=${direnvBashEnv}"
         ];
       };
     };
