@@ -63,5 +63,16 @@ in
 
     home.file.".config/opencode/opencode.json".source =
       json.generate "opencode.json" config.programs.opencode2.settings;
+
+    home.file.".config/opencode/AGENTS.md".text = ''
+      # Workflow
+
+      1. Read the code you will change and its callers, and search for an existing helper before writing one.
+      2. For work that spans several files or changes behaviour, write a plan first.
+      3. Make one small change at a time and run the project's check after each. Fix the first error before reading the rest.
+      4. Before calling a change finished, run the project's checks and tests, and report what was run and what was not verified.
+
+      If the same fix fails twice, stop, write down what you know, and look for the root cause instead of trying a third variation. Never weaken or delete a test to make it pass.
+    '';
   };
 }
