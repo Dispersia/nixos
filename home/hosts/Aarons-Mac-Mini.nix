@@ -1,9 +1,10 @@
-{ ... }:
+{ pkgs, ... }:
 {
   imports = [
     ../cli
 
     ../development/git
+    ../development/kubectl
     ../development/neovim
     ../development/node
     ../development/open-design
@@ -21,6 +22,12 @@
     ../shell/nushell
     ../shell/starship
   ];
+
+  home.packages = [ pkgs.kubernetes-helm ];
+
+  # k3s-cluster-sync writes the cluster kubeconfig here (API is forwarded to
+  # 127.0.0.1:16443 by the k3s VM).
+  home.sessionVariables.KUBECONFIG = "/Users/dispe/.kube/k3s.yaml";
 
   # OpenDesign's bundled web frontend defaults to a loopback bind, and Caddy
   # only answers a request when its Host matches the site address

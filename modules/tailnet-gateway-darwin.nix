@@ -74,11 +74,22 @@ let
       # Rebuild the serve configuration from scratch so removed routes disappear.
       ${tailscale} serve reset || true
 
-      # Landing page at the tailnet root. On macOS this file/directory mode
-      # only works with the open-source Tailscale variant that nix-darwin uses.
-      ${tailscale} serve --yes --bg --https=${toString cfg.httpsPort} ${landing}
+      ${
+        if cfg.upstreamPort != null then
+          ''
+            # One catch-all proxy: keep every path intact so an upstream router
+            # (Traefik in the k3s cluster) can dispatch /tutor, /kiln, ... itself.
+            ${tailscale} serve --yes --bg --https=${toString cfg.httpsPort} http://127.0.0.1:${toString cfg.upstreamPort}
+          ''
+        else
+          ''
+            # Landing page at the tailnet root. On macOS this file/directory mode
+            # only works with the open-source Tailscale variant that nix-darwin uses.
+            ${tailscale} serve --yes --bg --https=${toString cfg.httpsPort} ${landing}
 
-      ${concatStringsSep "\n" routeCommands}
+            ${concatStringsSep "\n" routeCommands}
+          ''
+      }
     '';
   };
 in
@@ -122,6 +133,17 @@ in
         only proxy to 127.0.0.1, so each backend must listen on loopback.
       '';
     };
+
+    upstreamPort = mkOption {
+      type = types.nullOr types.port;
+      default = null;
+      example = 18080;
+      description = ''
+        When set, the tailnet root proxies every path to this loopback port
+        unchanged instead of serving the landing page and per-path routes. Use
+        this when Traefik (or another router) owns the path routing.
+      '';
+    };
   };
 
   config = mkIf cfg.enable {
@@ -129,6 +151,10 @@ in
       {
         assertion = config.services.tailscale.enable;
         message = "services.tailnetGateway (darwin) requires services.tailscale.enable = true.";
+      }
+      {
+        assertion = cfg.upstreamPort == null || cfg.routes == { };
+        message = "services.tailnetGateway.upstreamPort cannot be combined with routes.";
       }
     ];
 

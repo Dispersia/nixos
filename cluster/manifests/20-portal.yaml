@@ -1,0 +1,110 @@
+# Landing page at the tailnet root, served by Traefik like every other route.
+# The root tailscale serve mount proxies "/" here unchanged, so Traefik can
+# see the full /tutor, /garment-lab, ... paths and route them to each namespace.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: portal-html
+  namespace: default
+data:
+  index.html: |
+    <!doctype html>
+    <html lang="en">
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>aarons-mac-mini</title>
+        <style>
+          :root { color-scheme: light dark; }
+          body { font: 16px/1.6 system-ui, sans-serif; max-width: 42rem; margin: 4rem auto; padding: 0 1.25rem; }
+          h1 { font-size: 1.35rem; }
+          ul { list-style: none; padding: 0; }
+          li { margin: 0.35rem 0; }
+          a { text-decoration: none; }
+          a:hover { text-decoration: underline; }
+        </style>
+      </head>
+      <body>
+        <h1>aarons-mac-mini tailnet</h1>
+        <ul>
+          <li><a href="/tutor/">tutor</a></li>
+          <li><a href="/garment-lab/">garment-lab</a></li>
+          <li><a href="/mirage/">mirage</a></li>
+          <li><a href="/datum/">datumcad</a></li>
+          <li><a href="/kiln/">kiln</a></li>
+          <li><a href="/mediarium/">mediarium</a></li>
+          <li><a href="/yomifin/ocr/">yomifin ocr</a></li>
+        </ul>
+      </body>
+    </html>
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portal
+  namespace: default
+  labels:
+    app: portal
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: portal
+  template:
+    metadata:
+      labels:
+        app: portal
+    spec:
+      containers:
+        - name: portal
+          image: nginxinc/nginx-unprivileged:1.27-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          volumeMounts:
+            - name: html
+              mountPath: /usr/share/nginx/html/index.html
+              subPath: index.html
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+      volumes:
+        - name: html
+          configMap:
+            name: portal-html
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: portal
+  namespace: default
+spec:
+  selector:
+    app: portal
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: portal
+  namespace: default
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: PathPrefix(`/`)
+      kind: Rule
+      services:
+        - name: portal
+          port: 80

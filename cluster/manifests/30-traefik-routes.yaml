@@ -1,0 +1,201 @@
+# Traefik routes for each project namespace. The tailnet gateway proxies all
+# paths at the root to this Traefik entrypoint, so /tutor, /garment-lab, ...
+# reach the pods with the same URLs the old per-service tailscale routes used.
+#
+# Apps that were built with a base path (tutor, kiln, mirage, garment-lab,
+# datumcad) have that prefix stripped before reaching the Service, matching
+# what `tailscale serve --set-path` did. Mediarium handles its own URL_BASE.
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-prefix
+  namespace: tutor
+spec:
+  stripPrefix:
+    prefixes:
+      - /tutor
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: tutor
+  namespace: tutor
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: PathPrefix(`/tutor`)
+      kind: Rule
+      middlewares:
+        - name: strip-prefix
+      services:
+        - name: tutor
+          port: 80
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-prefix
+  namespace: garment-lab
+spec:
+  stripPrefix:
+    prefixes:
+      - /garment-lab
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: garment-lab
+  namespace: garment-lab
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: PathPrefix(`/garment-lab`)
+      kind: Rule
+      middlewares:
+        - name: strip-prefix
+      services:
+        - name: garment-lab
+          port: 80
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-prefix
+  namespace: mirage
+spec:
+  stripPrefix:
+    prefixes:
+      - /mirage
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: mirage
+  namespace: mirage
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: PathPrefix(`/mirage`)
+      kind: Rule
+      middlewares:
+        - name: strip-prefix
+      services:
+        - name: mirage
+          port: 80
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-prefix
+  namespace: datumcad
+spec:
+  stripPrefix:
+    prefixes:
+      - /datum
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: datumcad
+  namespace: datumcad
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: PathPrefix(`/datum`)
+      kind: Rule
+      middlewares:
+        - name: strip-prefix
+      services:
+        - name: datumcad
+          port: 80
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-prefix
+  namespace: kiln
+spec:
+  stripPrefix:
+    prefixes:
+      - /kiln
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: kiln
+  namespace: kiln
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: PathPrefix(`/kiln`)
+      kind: Rule
+      middlewares:
+        - name: strip-prefix
+      services:
+        - name: kiln
+          port: 80
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: mediarium
+  namespace: mediarium
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: PathPrefix(`/mediarium`)
+      kind: Rule
+      services:
+        - name: mediarium
+          port: 80
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-ocr
+  namespace: yomifin
+spec:
+  stripPrefix:
+    prefixes:
+      - /yomifin/ocr
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-upscale
+  namespace: yomifin
+spec:
+  stripPrefix:
+    prefixes:
+      - /yomifin/upscale
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: yomifin
+  namespace: yomifin
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: PathPrefix(`/yomifin/ocr`)
+      kind: Rule
+      middlewares:
+        - name: strip-ocr
+      services:
+        - name: yomifin-ocr
+          port: 80
+    - match: PathPrefix(`/yomifin/upscale`)
+      kind: Rule
+      middlewares:
+        - name: strip-upscale
+      services:
+        - name: yomifin-upscale
+          port: 80

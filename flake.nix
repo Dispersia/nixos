@@ -71,6 +71,14 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Container images for the k3s cluster: nix2container builds OCI images from
+    # Nix store paths without shipping tarballs in the store, and its skopeo
+    # transport pushes/imports only the layers that changed.
+    nix2container = {
+      url = "github:nlewo/nix2container";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     obsidian-extensions = {
       url = "github:karaolidis/nix-obsidian-extensions";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -102,6 +110,7 @@
 
   outputs =
     inputs@{
+      self,
       flake-parts,
       nixpkgs,
       home-manager,
@@ -225,6 +234,7 @@
               specialArgs = {
                 inherit
                   inputs
+                  self
                   hostName
                   username
                   file
@@ -259,6 +269,10 @@
                 )
               ];
             };
+          # The k3s guest runs under Apple's Virtualization.framework via vzvm.
+          # Its `system.build.vm` is a host (aarch64-darwin) runner script, so
+          # the NixOS guest closure itself is built through the Linux builder.
+          k3sSystem = import ./cluster/k3s-system.nix { inherit inputs; };
         in
         {
           nixosConfigurations = {
@@ -268,6 +282,7 @@
             home-server = mkServerHost "home-server" "dispe";
             wsl = mkNixosHost "wsl" "nixos";
             android = mkAndroidHost "phone" "dispe";
+            k3s = k3sSystem;
           };
 
           darwinConfigurations = {

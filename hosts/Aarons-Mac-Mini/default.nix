@@ -6,48 +6,6 @@
   username,
   ...
 }:
-let
-  home = "/Users/${username}";
-  # The virtualenv `services.yomifin.ocr` used to build and own. The checkout
-  # daemon below reuses it (it already carries paddleocr, yomitoku and mlx), so
-  # switching engines now means `uv pip install` into it by hand.
-  ocrVenv = "${home}/Library/Application Support/YomiFin/ocr/venv";
-
-  # The interpreter that venv was built against. Naming it here keeps it in the
-  # system closure: the venv only reaches it through symlinks and `pyvenv.cfg`,
-  # which nix-collect-garbage does not follow, so without this a GC could delete
-  # the interpreter and leave every script in the venv with a dangling shebang.
-  ocrVenvPython = "/nix/store/ydlh8id2c98nnlhiy87hwhalg501p1j5-python3-3.13.15";
-
-  # The OCR sidecar Jellyfin actually talks to (the plugin's OcrSidecarUrl is
-  # http://192.168.4.45:8646) runs the working checkout, not a copy in the Nix
-  # store, so a code change only needs
-  #   sudo launchctl kickstart -k system/org.nixos.yomifin-ocr-checkout
-  # and no darwin-rebuild.
-  #
-  # It is deliberately a *system* daemon (launchd.daemons, not launchd.user
-  # .agents): the hand-written LaunchAgent this replaces only loads at a console
-  # login, so after the reboot on 2026-10-25 the sidecar never came back and
-  # Jellyfin's OCR was silently down until someone looked. See "One OCR sidecar
-  # instead of two" below.
-  ocrCheckout = pkgs.writeShellScript "yomifin-ocr-checkout" ''
-    set -eu
-
-    # The sidecar reads its bearer token from the environment. Reading the file
-    # here keeps the secret out of this (world-readable) store path; the file is
-    # the same one the Jellyfin plugin's OcrSidecarApiKey holds.
-    YOMIFIN_OCR_TOKEN="$(cat /Users/dispe/.config/yomifin-ocr/token)"
-    export YOMIFIN_OCR_TOKEN
-
-    YOMIFIN_OCR_VENV_PYTHON="${ocrVenvPython}"
-    export YOMIFIN_OCR_VENV_PYTHON
-
-    exec "${ocrVenv}/bin/python" -m uvicorn service.app:app \
-      --app-dir /Users/dispe/development/yomifin/ocr \
-      --host 192.168.4.45 \
-      --port 8646
-  '';
-in
 {
   imports = [
     ../../modules/darwin-system.nix
@@ -56,6 +14,8 @@ in
     ../../modules/kimaki-darwin.nix
     ../../modules/paseo-darwin.nix
     ../../modules/tailnet-gateway-darwin.nix
+    ../../cluster/darwin.nix
+
 
     # The sidecar modules now come from the YomiFin repository's own flakes
     # (see the `yomifin-ocr` / `yomifin-upscale` inputs in flake.nix) instead of
@@ -85,48 +45,16 @@ in
   # `launchd.daemons` block, and the store build comes back on 8642.
   services.yomifin.ocr.enable = false;
 
-  launchd.daemons.yomifin-ocr-checkout = {
-    serviceConfig = {
-      ProgramArguments = [ "${ocrCheckout}" ];
-      UserName = username;
-      KeepAlive = true;
-      RunAtLoad = true;
-      WorkingDirectory = "/Users/dispe/development/yomifin/ocr";
-      StandardOutPath = "${home}/Library/Application Support/YomiFin/ocr-repo/stdout.log";
-      StandardErrorPath = "${home}/Library/Application Support/YomiFin/ocr-repo/stderr.log";
-
-      EnvironmentVariables = {
-        # launchd daemons get a bare environment: without HOME every model cache
-        # (~/.paddlex, the Hugging Face cache) lands in the wrong place.
-        HOME = home;
-        PATH = "/usr/bin:/bin:/usr/sbin:/sbin";
-        PYTHONUNBUFFERED = "1";
-        # Release the loaded engines after ten quiet minutes instead of holding
-        # ~2.5 GB forever; `0` keeps them loaded. See docs/api.md.
-        YOMIFIN_OCR_IDLE_UNLOAD_SECONDS = "600";
-      };
-    };
-  };
-
+  # YomiFin's sidecars moved into the yomifin namespace of the k3s cluster
+  # (cluster/manifests + yomifin/deploy). Keep the declared module options
+  # disabled so the old launchd services cannot compete for the ports.
   services.yomifin.upscale = {
-    enable = true;
+    enable = false;
     user = username;
-    # Same host/port convention as the OCR sidecar. Keep this in sync with the
-    # Jellyfin YomiFin plugin's UpscaleSidecarUrl.
-    host = "192.168.4.45";
-    port = 8643;
-    # Reuses the OCR sidecar's bearer token so there is nothing new to create;
-    # point this at a separate file if you would rather rotate them apart.
     authTokenFile = "/Users/dispe/.config/yomifin-ocr/token";
-    autoDownloadModels = true;
-    # Lettering restoration: detect text via the local OCR sidecar (bound to the
-    # LAN address, not loopback) and re-run the text model over those regions.
-    # It follows the checkout daemon, which is the only OCR sidecar now.
-    textRestore = true;
-    ocrUrl = "http://192.168.4.45:8646";
-    ocrLanguage = "ja";
-    ocrTokenFile = "/Users/dispe/.config/yomifin-ocr/token";
   };
+
+  services.k3sCluster.enable = true;
 
   services.tailscale.enable = true;
 
@@ -160,25 +88,10 @@ in
   services.tailnetGateway = {
     enable = true;
     hostname = "aarons-mac-mini.tail7c1ddb.ts.net";
-    # tutor runs from ~/development/tutor as the dev.tutor.serve user agent (that
-    # repo deploys itself); the gateway only exposes it at /tutor.
-    routes.tutor.port = 4318;
-    # garment-lab runs from ~/development/garment_lab as the dev.garmentlab.serve
-    # user agent (that repo deploys itself); the gateway only exposes it at
-    # /garment-lab.
-    routes.garment-lab.port = 4319;
-    # Mirage runs from ~/development/chroni as the dev.mirage.serve user agent
-    # (that repo deploys itself); the gateway only exposes it at /mirage.
-    routes.mirage.port = 4320;
-    # DatumCAD runs from ~/development/DatumCAD as the dev.datumcad.serve user
-    # agent (that repo deploys itself); the gateway only exposes it at /datum.
-    routes.datum.port = 4321;
-    # Kiln runs from ~/development/kiln as the dev.kiln.serve user agent (that
-    # repo deploys itself); the gateway only exposes it at /kiln.
-    routes.kiln.port = 4322;
-    # Forge is disabled above, so nothing listens on its port; the route is kept
-    # here (commented) so it is one uncomment away from coming back.
-    # routes.forge.port = config.services.forge-neo.port;
+    # Traefik in the k3s cluster owns all path routing (/tutor, /garment-lab,
+    # /mirage, /datum, /kiln, /mediarium, /yomifin/...), so the tailnet gateway
+    # proxies the whole root to it unchanged.
+    upstreamPort = config.services.k3sCluster.httpPort;
   };
 
   # Reach the Mac itself over the tailnet (also serves as the SSH host for the
