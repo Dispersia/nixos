@@ -90,12 +90,8 @@ let
     name = "k3s-cluster-post-deploy";
     text = ''
       set -euo pipefail
-      # Restart the Linux builder when its remote Nix daemon stopped answering
-      # (for example after the host disk filled while it was building images).
-      if ! ${config.nix.package}/bin/nix store ping --store ssh-ng://builder@linux-builder >/dev/null 2>&1; then
-        echo "Linux builder unresponsive; restarting" >&2
-        /bin/launchctl kickstart -k system/org.nixos.linux-builder 2>/dev/null || true
-      fi
+      # Restart the Linux builder so it recovers from a wedged guest daemon.
+      /bin/launchctl kickstart -k system/org.nixos.linux-builder 2>/dev/null || true
       /bin/launchctl kickstart -k system/org.nixos.k3s-cluster-sync 2>/dev/null \
         || /bin/launchctl bootstrap system /Library/LaunchDaemons/org.nixos.k3s-cluster-sync.plist 2>/dev/null \
         || true
