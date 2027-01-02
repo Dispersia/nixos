@@ -327,6 +327,22 @@ in
       imageImport
     ];
 
+    # Pods reach the API through the `kubernetes` Service, whose endpoints are
+    # the node address (:6443), so that port has to be open on the host. The CNI
+    # bridge and the vxlan device are trusted so pod -> host traffic is not
+    # filtered. (Reverse-path filtering is already off in nordvpn-netns.nix.)
+    networking.firewall = {
+      allowedTCPPorts = [
+        6443
+        10250
+      ];
+      allowedUDPPorts = [ 8472 ];
+      trustedInterfaces = [
+        "cni0"
+        "flannel.1"
+      ];
+    };
+
     security.sudo.extraRules = [
       {
         users = [ cfg.user ];
