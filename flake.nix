@@ -269,10 +269,9 @@
                 )
               ];
             };
-          # The k3s guest runs under Apple's Virtualization.framework via vzvm.
-          # Its `system.build.vm` is a host (aarch64-darwin) runner script, so
-          # the NixOS guest closure itself is built through the Linux builder.
-          k3sSystem = import ./cluster/k3s-system.nix { inherit inputs; };
+          # The k3s cluster used to run as an aarch64 NixOS guest on the Mac
+          # mini (Apple Virtualization.framework via vzvm). It now runs
+          # natively on home-server, so the guest configuration is gone.
         in
         {
           nixosConfigurations = {
@@ -282,7 +281,6 @@
             home-server = mkServerHost "home-server" "dispe";
             wsl = mkNixosHost "wsl" "nixos";
             android = mkAndroidHost "phone" "dispe";
-            k3s = k3sSystem;
           };
 
           darwinConfigurations = {

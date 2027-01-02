@@ -55,8 +55,9 @@ in
     ../../modules/kimaki-darwin.nix
     ../../modules/paseo-darwin.nix
     ../../modules/tailnet-gateway-darwin.nix
-    ../../cluster/darwin.nix
 
+    # The k3s cluster moved to home-server (see cluster/README.md); this host
+    # no longer runs a k3s guest VM or the cluster sync.
 
     # The sidecar modules now come from the YomiFin repository's own flakes
     # (see the `yomifin-ocr` / `yomifin-upscale` inputs in flake.nix) instead of
@@ -135,8 +136,6 @@ in
     };
   };
 
-  services.k3sCluster.enable = true;
-
   services.tailscale.enable = true;
 
   # Kimaki (the Discord bot for OpenCode 2) in gateway mode. It starts at
@@ -166,13 +165,14 @@ in
   # Browser-trusted HTTPS gateway over the tailnet, the macOS equivalent of the
   # home-server's tailnetGateway: https://<hostname>/ lists the routes below.
   # Add a service with `routes.<name>.port` once it listens on loopback.
+  #
+  # The project workloads (and their Traefik path routing) now live in the k3s
+  # cluster on home-server, so this name only serves the landing page. The
+  # native GPU sidecars (OCR/upscale/tutor speech) stay unexposed on loopback
+  # and LAN interfaces for the pods on home-server to reach.
   services.tailnetGateway = {
     enable = true;
     hostname = "aarons-mac-mini.tail7c1ddb.ts.net";
-    # Traefik in the k3s cluster owns all path routing (/tutor, /garment-lab,
-    # /mirage, /datum, /kiln, /mediarium, /yomifin/...), so the tailnet gateway
-    # proxies the whole root to it unchanged.
-    upstreamPort = config.services.k3sCluster.httpPort;
   };
 
   # Reach the Mac itself over the tailnet (also serves as the SSH host for the

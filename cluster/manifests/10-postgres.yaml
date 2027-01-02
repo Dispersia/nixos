@@ -1,9 +1,9 @@
 # PostgreSQL for the build namespace.
 #
-# The database directory is a static hostPath PV on the k3s VM's persistent
-# ext4 data disk (/nix is the virtio data disk mounted by vz-vm), so it
-# survives VM restarts and Mac reboots. The kubelet only creates the directory;
-# the init container hands it to the postgres user (uid 70 in the alpine image).
+# The database directory is a static hostPath PV under /var/lib/k3s-volumes on
+# home-server, next to the volumes of the project charts. The kubelet only
+# creates the directory; the init container hands it to the postgres user
+# (uid 70 in the alpine image).
 apiVersion: v1
 kind: PersistentVolume
 metadata:
@@ -18,7 +18,7 @@ spec:
   persistentVolumeReclaimPolicy: Retain
   storageClassName: ""
   hostPath:
-    path: /nix/var/lib/k3s-volumes/build-postgres
+    path: /var/lib/k3s-volumes/build-postgres
     type: DirectoryOrCreate
 ---
 apiVersion: v1

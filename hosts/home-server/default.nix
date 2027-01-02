@@ -16,6 +16,10 @@
     ../../modules/comin.nix
     ../../modules/kimaki.nix
 
+    # Single-node k3s: manifests, project Helm releases and the comin hook that
+    # syncs them. It used to run in a VM on the Mac mini; see cluster/README.md.
+    ../../cluster/nixos.nix
+
     inputs.mediarium.nixosModules.default
 
     ./cluster-containers.nix
@@ -111,6 +115,19 @@
     enable = true;
     user = username;
     machineName = hostName;
+  };
+
+  # The project workloads (tutor, mirage, kiln, mediarium, garment-lab,
+  # datumcad and the yomifin routes) run in a single-node k3s on this host.
+  # Images are built here for x86_64-linux by each project's image.copyToK3s,
+  # and Traefik is exposed on loopback 18080 behind Caddy (see media.nix).
+  services.k3sCluster = {
+    enable = true;
+    user = username;
+    # One-shot copy of the old Mac cluster volumes (see cluster/README.md).
+    # Volumes are only seeded while empty, so this can stay pointed at a
+    # directory that is deleted after the migration.
+    migrationSource = "/home/dispe/k3s-migration";
   };
 
   environment.systemPackages = with pkgs; [

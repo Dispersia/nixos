@@ -221,6 +221,35 @@ in
         port = 6767;
       };
     };
+
+    # The k3s cluster (cluster/nixos.nix) runs Traefik on loopback 18080 and
+    # owns the path routing for its namespaces, so these prefixes are proxied
+    # unchanged instead of being a whole-host route. The same paths are served
+    # at the tailnet root and on the *.ts.net name.
+    pathRoutes = {
+      tutor = {
+        port = 18080;
+      };
+      garment-lab = {
+        port = 18080;
+      };
+      mirage = {
+        port = 18080;
+      };
+      datum = {
+        port = 18080;
+      };
+      kiln = {
+        port = 18080;
+      };
+      mediarium = {
+        port = 18080;
+      };
+      # /yomifin/ocr and /yomifin/upscale; Traefik splits the two.
+      yomifin = {
+        port = 18080;
+      };
+    };
   };
 
   # The tailnet gateway is now reachable from the LAN as well, not just the

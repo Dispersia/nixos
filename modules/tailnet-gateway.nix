@@ -42,11 +42,31 @@ let
       tls {
         get_certificate tailscale
       }
-      reverse_proxy ${cfg.routes.${cfg.tailscaleRoute}.host}:${
-        toString cfg.routes.${cfg.tailscaleRoute}.port
+      ${pathHandles}
+      handle {
+        reverse_proxy ${cfg.routes.${cfg.tailscaleRoute}.host}:${
+          toString cfg.routes.${cfg.tailscaleRoute}.port
+        }
       }
     }
   '';
+
+  # Extra paths served on the landing and *.ts.net sites, for services that
+  # already own their own path routing (Traefik in the k3s cluster).
+  # Caddy matcher names cannot contain the route slugs (hyphens, slashes), so
+  # they are sanitized to a plain identifier.
+  matcherName = name: "path_" + builtins.replaceStrings [ "-" "." "/" ] [ "_" "_" "_" ] name;
+
+  pathHandles = concatStringsSep "\n" (
+    mapAttrsToList (
+      name: route: ''
+        @${matcherName name} path /${name} /${name}/*
+        handle @${matcherName name} {
+          reverse_proxy ${route.host}:${toString route.port}
+        }
+      ''
+    ) cfg.pathRoutes
+  );
 
   landing = pkgs.writeTextDir "index.html" ''
     <!doctype html>
@@ -82,8 +102,10 @@ let
     ${scheme}://${fqdn name} {
       bind ${cfg.listenAddress}
       ${tlsConfig}
-      reverse_proxy ${route.host}:${toString route.port}
-      ${route.extraConfig}
+      handle {
+        reverse_proxy ${route.host}:${toString route.port}
+        ${route.extraConfig}
+      }
     }
   '';
 
@@ -188,6 +210,36 @@ in
       '';
     };
 
+    pathRoutes = mkOption {
+      type = types.attrsOf (
+        types.submodule {
+          options = {
+            host = mkOption {
+              type = types.str;
+              default = "127.0.0.1";
+              description = "Backend host for this path.";
+            };
+            port = mkOption {
+              type = types.port;
+              description = "Backend port for this path.";
+            };
+          };
+        }
+      );
+      default = { };
+      example = lib.literalExpression ''
+        {
+          tutor = { port = 18080; };
+        }
+      '';
+      description = ''
+        Extra paths proxied to another router on the landing site and the
+        `tailscaleHost` site, so `<name>` answers /<name> and /<name>/* without
+        stripping the prefix. Use this for services that do their own path
+        routing, like Traefik in the k3s cluster.
+      '';
+    };
+
     tailscaleRoute = mkOption {
       type = types.str;
       default = "jellyfin";
@@ -217,8 +269,11 @@ in
         ${scheme}://${cfg.domain}, ${scheme}://home.${cfg.domain} {
           bind ${cfg.listenAddress}
           ${tlsConfig}
-          root * ${landing}
-          file_server
+          ${pathHandles}
+          handle {
+            root * ${landing}
+            file_server
+          }
         }
 
         http://ca.${cfg.domain} {
