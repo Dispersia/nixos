@@ -72,9 +72,23 @@ The sync script creates:
 - `build/postgres-credentials` — generated once at
   `/var/lib/k3s/secrets/postgres-password` (`POSTGRES_USER=build`,
   `POSTGRES_DB=build`).
+- `<project>/postgres-credentials` — for `tutor`, `mirage` and `kiln`:
+  `DATABASE_URL` pointing at the per-project database in the shared `build`
+  PostgreSQL instance (`postgres.build.svc.cluster.local:5432/<project>`).
+  The sync script also creates those databases if they do not exist.
 - `yomifin/yomifin-token` — from `~/.config/yomifin-ocr/token`.
 
 `tutor/tutor-env` is created from `~/.config/tutor/env` when that file exists.
+
+## PostgreSQL databases
+
+Each app that needs a database gets its own database named after the project
+(`tutor`, `mirage`, `kiln`) in the `build` PostgreSQL deployment.
+Apps read their connection settings from `DATABASE_URL` (or an app-specific
+override such as `TUTOR_DATABASE_URL`, `MIRAGE_DATABASE_URL`,
+`KILN_DATABASE_URL`) and apply their own SQL migrations at startup. Running the
+same schema against another cluster only requires setting that variable to the
+cluster's PostgreSQL URL.
 
 ## Persistent volumes
 

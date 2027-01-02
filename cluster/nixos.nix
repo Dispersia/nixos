@@ -45,11 +45,20 @@ let
     yomifin = "${home}/development/yomifin";
     garment-lab = "${home}/development/garment_lab";
     tutor = "${home}/development/tutor";
-    mirage = "${home}/development/chroni";
+    mirage = "${home}/development/mirage";
     mediarium = "${home}/development/mediarium";
     datumcad = "${home}/development/DatumCAD";
     kiln = "${home}/development/kiln";
   };
+
+  # Projects that keep their application state in PostgreSQL. Each one gets a
+  # database named after the project in the shared `build` PostgreSQL instance
+  # and a `postgres-credentials` secret (DATABASE_URL) in its own namespace.
+  postgresProjects = [
+    "tutor"
+    "mirage"
+    "kiln"
+  ];
 
   # Importing an image needs containerd's socket, which is root-only. Instead of
   # running the project deploy scripts as root, the user gets one narrow
@@ -159,6 +168,13 @@ let
         --from-literal=POSTGRES_PASSWORD="$PG_PASSWORD" \
         --dry-run=client -o yaml | kubectl apply -f -
 
+      for project in ${lib.concatStringsSep " " postgresProjects}; do
+        kubectl create secret generic postgres-credentials \
+          --namespace "$project" \
+          --from-literal=DATABASE_URL="postgres://build:''${PG_PASSWORD}@postgres.build.svc.cluster.local:5432/''${project}?sslmode=disable" \
+          --dry-run=client -o yaml | kubectl apply -f -
+      done
+
       TUTOR_ENV="$HOME_USER/.config/tutor/env"
       if [ -f "$TUTOR_ENV" ]; then
         kubectl create secret generic tutor-env \
@@ -181,6 +197,16 @@ let
 
       echo "==> applying cluster manifests"
       kubectl apply -f "$MANIFESTS/10-postgres.yaml"
+
+      echo "==> ensuring project postgres databases"
+      if ! kubectl -n build rollout status deployment/postgres --timeout=5m; then
+        echo "k3s-cluster: postgres deployment did not become ready" >&2
+        exit 1
+      fi
+      printf "ALTER ROLE build WITH PASSWORD '%s';\n" "$PG_PASSWORD" | kubectl -n build exec -i deploy/postgres -c postgres -- psql -U build -d postgres -v ON_ERROR_STOP=1
+      for project in ${lib.concatStringsSep " " postgresProjects}; do
+        kubectl -n build exec deploy/postgres -c postgres -- sh -c "psql -U build -d postgres -tAc \"SELECT 1 FROM pg_database WHERE datname='$project'\" | grep -q 1 || createdb -U build '$project'"
+      done
 
       crds_ready=0
       for _ in $(seq 1 150); do
