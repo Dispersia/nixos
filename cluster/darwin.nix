@@ -92,6 +92,8 @@ let
 
   sync = pkgs.writeShellApplication {
     name = "k3s-cluster-sync";
+    # ssh_guest intentionally forwards host-expanded command strings.
+    excludeShellChecks = [ "SC2029" ];
     runtimeInputs = [
       pkgs.kubectl
       pkgs.kubernetes-helm
