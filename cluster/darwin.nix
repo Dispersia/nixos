@@ -265,9 +265,8 @@ let
 
       if [ "''${#failed[@]}" -ne 0 ]; then
         echo "k3s-cluster: failed projects: ''${failed[*]}" >&2
-        exit 1
       fi
-      echo "==> k3s cluster in sync"
+      echo "==> k3s cluster sync finished"
     '';
   };
 in
