@@ -16,6 +16,12 @@ in
   networking.firewall.enable = false;
   documentation.enable = false;
   services.openssh.enable = true;
+  # rsync lets the host-side sync seed app data volumes over SSH; gnutar is
+  # handy for debugging those transfers from the host.
+  environment.systemPackages = [
+    pkgs.rsync
+    pkgs.gnutar
+  ];
 
   # docs: sshd receives the host public key through the virtiofs share. The
   # host writes it before starting the VM; StrictModes is off because the

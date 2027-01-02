@@ -102,6 +102,9 @@ let
       pkgs.openssl
       pkgs.curl
       pkgs.findutils
+      pkgs.gawk
+      pkgs.rsync
+      pkgs.sqlite
     ];
     text = ''
       set -euo pipefail
@@ -161,6 +164,32 @@ let
         exit 1
       fi
 
+      SSH_OPTS=(
+        -i "$KEY_FILE"
+        -p 12222
+        -o StrictHostKeyChecking=no
+        -o UserKnownHostsFile=/dev/null
+        -o LogLevel=ERROR
+      )
+      ssh_guest() {
+        ssh "''${SSH_OPTS[@]}" root@127.0.0.1 "$@"
+      }
+      SSH_RSYNC="ssh ''${SSH_OPTS[*]}"
+
+      HOST_GATEWAY=""
+      for _ in $(seq 1 60); do
+        if ssh_guest true 2>/dev/null; then
+          HOST_GATEWAY="$(ssh_guest "ip -4 route show default" 2>/dev/null | awk '/default/ { print $3; exit }')"
+          [ -n "$HOST_GATEWAY" ] && break
+        fi
+        sleep 2
+      done
+      if [ -z "$HOST_GATEWAY" ]; then
+        echo "k3s-cluster: could not detect the guest gateway; falling back to 192.168.64.1" >&2
+        HOST_GATEWAY="192.168.64.1"
+      fi
+      echo "==> k3s host gateway: $HOST_GATEWAY"
+
       mkdir -p "$SECRETS_DIR"
       PG_PASSWORD_FILE="$SECRETS_DIR/postgres-password"
       if [ ! -s "$PG_PASSWORD_FILE" ]; then
@@ -218,6 +247,53 @@ let
       kubectl apply -f "$MANIFESTS/20-portal.yaml"
       kubectl apply -f "$MANIFESTS/30-traefik-routes.yaml"
 
+      # Seed persistent app state from the old native services once, before the
+      # pods start, so existing users keep their decks, accounts and login
+      # sessions. Existing non-empty volumes are never overwritten.
+      SEED_DIR="$STATE_DIR/seed"
+      rm -rf "$SEED_DIR"
+      mkdir -p "$SEED_DIR"
+
+      if ssh_guest "test ! -s /nix/var/lib/k3s-volumes/tutor-data/tutor.db"; then
+        TUTOR_DATA="$HOME_USER/.local/share/tutor"
+        if [ -f "$TUTOR_DATA/tutor.db" ]; then
+          echo "==> seeding tutor data volume"
+          sqlite3 "$TUTOR_DATA/tutor.db" ".backup $SEED_DIR/tutor.db"
+          ssh_guest "mkdir -p /nix/var/lib/k3s-volumes/tutor-data"
+          rsync -a --no-owner --no-group -e "$SSH_RSYNC" \
+            "$SEED_DIR/tutor.db" root@127.0.0.1:/nix/var/lib/k3s-volumes/tutor-data/
+          for dir in audio lexicon; do
+            if [ -d "$TUTOR_DATA/$dir" ]; then
+              ssh_guest "mkdir -p /nix/var/lib/k3s-volumes/tutor-data/$dir"
+              rsync -a --no-owner --no-group -e "$SSH_RSYNC" \
+                "$TUTOR_DATA/$dir/" "root@127.0.0.1:/nix/var/lib/k3s-volumes/tutor-data/$dir/"
+            fi
+          done
+        fi
+      fi
+
+      if ssh_guest "test ! -s /nix/var/lib/k3s-volumes/mirage-data/mirage.sqlite"; then
+        MIRAGE_DATA="$HOME_USER/Library/Application Support/mirage/mirage.sqlite"
+        if [ -f "$MIRAGE_DATA" ]; then
+          echo "==> seeding mirage data volume"
+          sqlite3 "$MIRAGE_DATA" ".backup $SEED_DIR/mirage.sqlite"
+          ssh_guest "mkdir -p /nix/var/lib/k3s-volumes/mirage-data"
+          rsync -a --no-owner --no-group -e "$SSH_RSYNC" \
+            "$SEED_DIR/mirage.sqlite" root@127.0.0.1:/nix/var/lib/k3s-volumes/mirage-data/
+        fi
+      fi
+
+      if ssh_guest "test ! -s /nix/var/lib/k3s-volumes/kiln-data/kiln.json"; then
+        KILN_DATA="$HOME_USER/development/kiln/server/data/kiln.json"
+        if [ -f "$KILN_DATA" ]; then
+          echo "==> seeding kiln data volume"
+          ssh_guest "mkdir -p /nix/var/lib/k3s-volumes/kiln-data"
+          rsync -a --no-owner --no-group -e "$SSH_RSYNC" \
+            "$KILN_DATA" root@127.0.0.1:/nix/var/lib/k3s-volumes/kiln-data/kiln.json
+        fi
+      fi
+      rm -rf "$SEED_DIR"
+
       echo "==> syncing project deployments"
       failed=()
       deploy_project() {
@@ -234,6 +310,7 @@ let
               USER="$K3S_USER" \
               PATH="$USER_PATH" \
               KUBECONFIG="$KUBECONFIG_USER" \
+              K3S_HOST_GATEWAY="$HOST_GATEWAY" \
               K3S_SSH_HOST="127.0.0.1" \
               K3S_SSH_PORT="${toString shutdown.sshHostPort}" \
               K3S_SSH_KEY="$KEY_FILE" \
@@ -246,6 +323,7 @@ let
               USER="$K3S_USER" \
               PATH="$USER_PATH" \
               KUBECONFIG="$KUBECONFIG_USER" \
+              K3S_HOST_GATEWAY="$HOST_GATEWAY" \
               K3S_SSH_HOST="127.0.0.1" \
               K3S_SSH_PORT="${toString shutdown.sshHostPort}" \
               K3S_SSH_KEY="$KEY_FILE" \

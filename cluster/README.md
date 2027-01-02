@@ -84,20 +84,24 @@ kubectl -n build get pods
 kubectl -n build exec deploy/postgres -- psql -U build -d build
 ```
 
-## Notes and limitations
+## GPU workloads (hybrid with native macOS services)
 
-- The tutor speech gateway is macOS/MLX-only; the Linux container runs with
-  `TUTOR_SPEECH_AUTOSTART=false` and no Python venv, so `/api/health` and the
-  deck/LLM features work while local speech exercises are unavailable.
-- YomiFin OCR uses the Linux/Arm64 `yomitoku` engine and upscale uses CPU
-  PyTorch. Their `uv` virtualenvs and model weights are created inside the
-  `yomifin-ocr-data` / `yomifin-upscale-data` PVs on first start (slow first
-  boot, needs outbound network). Update the Jellyfin plugin sidecar URLs to
-  `https://aarons-mac-mini.tail7c1ddb.ts.net/yomifin/ocr` and
-  `https://aarons-mac-mini.tail7c1ddb.ts.net/yomifin/upscale`.
-- App volumes start empty (fresh hostPath directories). Existing SQLite/JSON
-  data from the old launchd services was not migrated automatically; copy it
-  into the matching `/nix/var/lib/k3s-volumes/<app>-data` directory inside the
-  VM if needed.
-- The old per-user launchd agents (`dev.tutor.serve`, etc.) are removed by the
-  activation script on the next deploy.
+Linux containers in the k3s VM cannot access the Mac's Metal GPU, so the
+MLX/MPS workloads stay native on macOS while their pods route to them:
+
+- `tutor` — the web/API pod runs in the `tutor` namespace (served at `/tutor`);
+  the MLX speech gateway runs natively as the `org.nixos.tutor-speech` launchd
+  daemon on `0.0.0.0:4319` using `~/.local/share/tutor/python/.venv` and the
+  model weights in `~/.local/share/tutor/models`. The pod reaches it through
+  `TUTOR_SPEECH_URL=http://host.k3s.internal:4319` with a hostAlias pointing at
+  the VM's gateway (`K3S_HOST_GATEWAY`, discovered by the sync script).
+- `yomifin` — the OCR (`192.168.4.45:8646`, checkout venv) and upscale
+  (`0.0.0.0:8643`, torch MPS) sidecars stay native launchd services so the
+  Jellyfin plugin keeps its existing URLs and the GPU path. The `yomifin` Helm
+  release creates Services + Endpoints in Kubernetes pointing at the host
+  gateway, and Traefik exposes them at `/yomifin/ocr` and `/yomifin/upscale`.
+
+Data migration: on first sync the script seeds the `tutor` (SQLite DB, audio
+cache, lexicon), `mirage` (SQLite DB) and `kiln` (JSON DB) persistent volumes
+from the existing host data before the pods start. Existing non-empty volumes
+are not overwritten.

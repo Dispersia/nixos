@@ -6,6 +6,47 @@
   username,
   ...
 }:
+let
+  home = "/Users/${username}";
+
+  # YomiFin's GPU sidecars stay native on macOS: MLX/PaddleOCR and torch MPS
+  # cannot use Apple Metal from a Linux container inside the k3s VM. They bind
+  # 0.0.0.0 so the existing LAN URLs keep working and the in-cluster Traefik
+  # routes can reach them through the VM's NAT gateway.
+  ocrVenv = "${home}/Library/Application Support/YomiFin/ocr/venv";
+  # Keep the venv interpreter alive across nix-collect-garbage.
+  ocrVenvPython = "/nix/store/igbn577l0ylqad4ks9asxlprkjavfvg0-python3-3.13.16";
+  ocrCheckout = pkgs.writeShellScript "yomifin-ocr-checkout" ''
+    set -eu
+
+    YOMIFIN_OCR_TOKEN="$(cat /Users/dispe/.config/yomifin-ocr/token)"
+    export YOMIFIN_OCR_TOKEN
+
+    YOMIFIN_OCR_VENV_PYTHON="${ocrVenvPython}"
+    export YOMIFIN_OCR_VENV_PYTHON
+
+    exec "${ocrVenv}/bin/python" -m uvicorn service.app:app \
+      --app-dir /Users/dispe/development/yomifin/ocr \
+      --host 0.0.0.0 \
+      --port 8646
+  '';
+
+  # The tutor speech gateway needs MLX/Metal on this Mac; run it natively and
+  # let the tutor pod in k3s proxy speech requests to it over the host gateway.
+  tutorSpeech = pkgs.writeShellScript "tutor-speech" ''
+    set -eu
+    export TUTOR_SPEECH_HOST="0.0.0.0"
+    export TUTOR_SPEECH_PORT="4319"
+    export TUTOR_SPEECH_EXIT_ON_IDLE="false"
+    export TUTOR_SPEECH_IDLE_TIMEOUT="3600"
+    export TUTOR_MODELS_DIR="/Users/dispe/.local/share/tutor/models"
+    export HF_HOME="$TUTOR_MODELS_DIR"
+    export HOME="/Users/dispe"
+    export PYTHONUNBUFFERED="1"
+    cd /Users/dispe/development/tutor/python
+    exec "/Users/dispe/.local/share/tutor/python/.venv/bin/python" -m speech.server
+  '';
+in
 {
   imports = [
     ../../modules/darwin-system.nix
@@ -45,13 +86,53 @@
   # `launchd.daemons` block, and the store build comes back on 8642.
   services.yomifin.ocr.enable = false;
 
-  # YomiFin's sidecars moved into the yomifin namespace of the k3s cluster
-  # (cluster/manifests + yomifin/deploy). Keep the declared module options
-  # disabled so the old launchd services cannot compete for the ports.
+  launchd.daemons.yomifin-ocr-checkout = {
+    serviceConfig = {
+      ProgramArguments = [ "${ocrCheckout}" ];
+      UserName = username;
+      KeepAlive = true;
+      RunAtLoad = true;
+      WorkingDirectory = "/Users/dispe/development/yomifin/ocr";
+      StandardOutPath = "${home}/Library/Application Support/YomiFin/ocr-repo/stdout.log";
+      StandardErrorPath = "${home}/Library/Application Support/YomiFin/ocr-repo/stderr.log";
+
+      EnvironmentVariables = {
+        HOME = home;
+        PATH = "/usr/bin:/bin:/usr/sbin:/sbin";
+        PYTHONUNBUFFERED = "1";
+        YOMIFIN_OCR_IDLE_UNLOAD_SECONDS = "600";
+      };
+    };
+  };
+
+  # YomiFin upscale runs natively with torch MPS (Metal), same as OCR.
   services.yomifin.upscale = {
-    enable = false;
+    enable = true;
     user = username;
+    host = "0.0.0.0";
+    port = 8643;
     authTokenFile = "/Users/dispe/.config/yomifin-ocr/token";
+    autoDownloadModels = true;
+    textRestore = true;
+    ocrUrl = "http://127.0.0.1:8646";
+    ocrLanguage = "ja";
+    ocrTokenFile = "/Users/dispe/.config/yomifin-ocr/token";
+  };
+
+  launchd.daemons.tutor-speech = {
+    serviceConfig = {
+      ProgramArguments = [ "${tutorSpeech}" ];
+      UserName = username;
+      KeepAlive = true;
+      RunAtLoad = true;
+      WorkingDirectory = "/Users/dispe/development/tutor/python";
+      StandardOutPath = "${home}/Library/Logs/tutor-speech.log";
+      StandardErrorPath = "${home}/Library/Logs/tutor-speech.err.log";
+      EnvironmentVariables = {
+        HOME = home;
+        PATH = "/Users/dispe/.local/share/tutor/python/.venv/bin:/run/current-system/sw/bin:/usr/bin:/bin:/usr/sbin:/sbin";
+      };
+    };
   };
 
   services.k3sCluster.enable = true;
