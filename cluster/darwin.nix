@@ -90,8 +90,6 @@ let
     name = "k3s-cluster-post-deploy";
     text = ''
       set -euo pipefail
-      # Restart the Linux builder so it recovers from a wedged guest daemon.
-      /bin/launchctl kickstart -k system/org.nixos.linux-builder 2>/dev/null || true
       /bin/launchctl kickstart -k system/org.nixos.k3s-cluster-sync 2>/dev/null \
         || /bin/launchctl bootstrap system /Library/LaunchDaemons/org.nixos.k3s-cluster-sync.plist 2>/dev/null \
         || true
