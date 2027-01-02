@@ -32,7 +32,13 @@ let
   kubeconfigUser = "${home}/.kube/k3s.yaml";
   secretsDir = "${stateDir}/secrets";
 
-  manifests = ./manifests;
+  # A named store path keeps the manifest directory as an explicit closure
+  # dependency of the sync script (plain ./manifests inside the flake source
+  # path is not tracked and can be collected by GC).
+  manifests = builtins.path {
+    path = ./manifests;
+    name = "k3s-cluster-manifests";
+  };
 
   projectDirs = {
     yomifin = "${home}/development/yomifin";
