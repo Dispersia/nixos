@@ -70,7 +70,7 @@ let
       log=/var/log/k3s-vm-build.log
       while true; do
         echo "==> building k3s VM runner from $flake_source" >&2
-        if vm="$(nix build --no-link --print-out-paths "path:$flake_source#nixosConfigurations.k3s.config.system.build.vm" 2>>"$log")"; then
+        if vm="$(nix build --option min-free 0 --no-link --print-out-paths "path:$flake_source#nixosConfigurations.k3s.config.system.build.vm" 2>>"$log")"; then
           break
         fi
         echo "k3s VM build failed (linux builder still starting?), retrying in 10s" >&2
@@ -403,6 +403,11 @@ in
     # the guest system derivation and force building the builder with the
     # builder that is not running yet on the first deploy.
     nix.linux-builder.enable = true;
+
+    # The 15 GiB default floor is above this mini's free space, so the daemon
+    # ran an auto-GC after every remote-builder output and reclaimed
+    # intermediate build results before their dependents could use them.
+    nix.settings.min-free = lib.mkForce "2G";
 
     environment.systemPackages = [
       pkgs.kubectl
