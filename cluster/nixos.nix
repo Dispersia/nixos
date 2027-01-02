@@ -84,6 +84,9 @@ let
       STAGING=${lib.escapeShellArg (if cfg.migrationSource == null then "" else cfg.migrationSource)}
       GPU_HOST=${lib.escapeShellArg cfg.gpuSidecarHost}
       IMPORT_CMD=${lib.escapeShellArg "${imageImport}/bin/k3s-image-import"}
+      # /run/current-system/sw/bin/sudo is the unwrapped store copy; the setuid
+      # wrapper lives in the security wrapper directory.
+      K3S_SUDO=${lib.escapeShellArg "${config.security.wrapperDir}/sudo"}
       USER_PATH="/run/current-system/sw/bin:/etc/profiles/per-user/${cfg.user}/bin:/nix/var/nix/profiles/default/bin"
 
       LOCK_DIR=/run/k3s-cluster-sync.lock
@@ -201,6 +204,7 @@ let
       export K3S_DATA_ROOT="$DATA_ROOT"
       export K3S_HOST_GATEWAY="$GPU_HOST"
       export K3S_IMPORT_CMD="$IMPORT_CMD"
+      export K3S_SUDO="$K3S_SUDO"
       export PATH="$USER_PATH"
 
       failed=()
@@ -221,6 +225,7 @@ let
             K3S_DATA_ROOT="$K3S_DATA_ROOT" \
             K3S_HOST_GATEWAY="$K3S_HOST_GATEWAY" \
             K3S_IMPORT_CMD="$K3S_IMPORT_CMD" \
+            K3S_SUDO="$K3S_SUDO" \
             bash "$dir/deploy/deploy.sh"; then
           failed+=("$name")
         fi
